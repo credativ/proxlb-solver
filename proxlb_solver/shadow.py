@@ -168,6 +168,8 @@ def _shadow_inner(
             proxlb_data,
             use_reservations=solver_cfg.use_reservations,
             method=solver_cfg.method,
+            hard_affinity=solver_cfg.hard_affinity,
+            hard_anti_affinity=solver_cfg.hard_anti_affinity,
         )
 
         # Log all identified constraints before solving so the full rule picture
@@ -577,6 +579,8 @@ def execute_solver_plan(
     use_res          = solver_cfg.use_reservations
     time_limit       = solver_cfg.timeout_seconds
     method           = solver_cfg.method
+    hard_affinity    = solver_cfg.hard_affinity
+    hard_anti_affinity = solver_cfg.hard_anti_affinity
 
     plan   = initial_plan
     pinned: set[str] = set()
@@ -643,8 +647,14 @@ def execute_solver_plan(
         from .solver import solve
         from .planner import plan_migrations as _plan_migs
 
-        cluster  = from_proxlb_data(proxlb_data, use_reservations=use_res,
-                                    pin_vms=pinned, method=method)
+        cluster  = from_proxlb_data(
+            proxlb_data,
+            use_reservations=use_res,
+            pin_vms=pinned,
+            method=method,
+            hard_affinity=hard_affinity,
+            hard_anti_affinity=hard_anti_affinity,
+        )
         solution = solve(cluster, time_limit_s=time_limit)
         _log_resolve(run_file, solution, step_retry)
 

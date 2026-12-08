@@ -58,6 +58,8 @@ def from_proxlb_data(
     use_reservations: bool = True,
     pin_vms: set[str] | None = None,
     method: Config.Solver.Method | None = None,
+    hard_affinity: bool = True,
+    hard_anti_affinity: bool = True,
 ) -> Cluster:
     """
     Convert ProxLbData into a Cluster ready for the solver.
@@ -69,6 +71,8 @@ def from_proxlb_data(
                           retry: VMs that failed to migrate previously).
         method:           Balancing method override (``solver.method``). When
                           ``None``, ``meta.balancing.method`` is used.
+        hard_affinity:    Treat affinity as hard (default). False = soft/penalty mode.
+        hard_anti_affinity: Treat anti-affinity as hard (default). False = soft/penalty.
     """
     # Lazy: only needed when from_proxlb_data is actually called.
     from proxlb.utils.config_parser import Config
@@ -189,11 +193,21 @@ def from_proxlb_data(
     # Constraints + Cluster ---------------------------------------------------
     constraints = Constraints(
         affinity=[
-            {"name": k[0], "origin": k[1], "vms": v, "hard": True}
+            {
+                "name": k[0],
+                "origin": k[1],
+                "vms": v,
+                "hard": hard_affinity,
+            }
             for k, v in affinity_groups.items() if len(v) > 1
         ],
         anti_affinity=[
-            {"name": k[0], "origin": k[1], "vms": v, "hard": True}
+            {
+                "name": k[0],
+                "origin": k[1],
+                "vms": v,
+                "hard": hard_anti_affinity,
+            }
             for k, v in anti_affinity_groups.items() if len(v) > 1
         ],
         pin=pin_rules,

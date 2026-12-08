@@ -158,6 +158,95 @@ class TestAffinityOrigins:
         names = {r["name"] for r in cluster.constraints.affinity}
         assert "plb_affinity_lonely" not in names
 
+    def test_plb_affinity_hard_by_default(self) -> None:
+        from proxlb_solver.adapter import from_proxlb_data
+
+        data = _base_data()
+        data.guests["vm-100"].tags = ["plb_affinity_web"]
+        data.guests["vm-101"].tags = ["plb_affinity_web"]
+
+        cluster = from_proxlb_data(data)
+        rule = next(r for r in cluster.constraints.affinity if r["name"] == "plb_affinity_web")
+        assert rule["hard"] is True
+
+    def test_hard_affinity_false_softens_plb(self) -> None:
+        from proxlb_solver.adapter import from_proxlb_data
+
+        data = _base_data()
+        data.guests["vm-100"].tags = ["plb_affinity_web"]
+        data.guests["vm-101"].tags = ["plb_affinity_web"]
+
+        cluster = from_proxlb_data(data, hard_affinity=False)
+        rule = next(r for r in cluster.constraints.affinity if r["name"] == "plb_affinity_web")
+        assert rule["hard"] is False
+
+    def test_hard_anti_affinity_false_softens_plb(self) -> None:
+        from proxlb_solver.adapter import from_proxlb_data
+
+        data = _base_data()
+        data.guests["vm-100"].tags = ["plb_anti_affinity_db"]
+        data.guests["vm-101"].tags = ["plb_anti_affinity_db"]
+
+        cluster = from_proxlb_data(data, hard_anti_affinity=False)
+        rule = next(r for r in cluster.constraints.anti_affinity if r["name"] == "plb_anti_affinity_db")
+        assert rule["hard"] is False
+
+    def test_hard_false_softens_pve_and_plb(self) -> None:
+        from proxlb_solver.adapter import from_proxlb_data
+
+        ha_aff = ProxLbData.HaRule(
+            rule="ha-aff", type=Config.AffinityType.PositiveAffinity, nodes=[], members=[100, 101],
+        )
+        ha_aa = ProxLbData.HaRule(
+            rule="ha-aa", type=Config.AffinityType.NegativeAffinity, nodes=[], members=[100, 101],
+        )
+        data = _base_data()
+        data.guests["vm-100"].ha_rules = [ha_aff, ha_aa]
+        data.guests["vm-101"].ha_rules = [ha_aff, ha_aa]
+        data.guests["vm-100"].tags = ["plb_affinity_web", "plb_anti_affinity_db"]
+        data.guests["vm-101"].tags = ["plb_affinity_web", "plb_anti_affinity_db"]
+
+        cluster = from_proxlb_data(data, hard_affinity=False, hard_anti_affinity=False)
+
+        aff = {r["name"]: r for r in cluster.constraints.affinity}
+        aa = {r["name"]: r for r in cluster.constraints.anti_affinity}
+        assert aff["plb_affinity_web"]["hard"] is False
+        assert aff["ha-aff"]["hard"] is False
+        assert aa["plb_anti_affinity_db"]["hard"] is False
+        assert aa["ha-aa"]["hard"] is False
+
+    def test_pve_rules_hard_by_default(self) -> None:
+        from proxlb_solver.adapter import from_proxlb_data
+
+        ha_aff = ProxLbData.HaRule(
+            rule="ha-aff", type=Config.AffinityType.PositiveAffinity, nodes=[], members=[100, 101],
+        )
+        ha_aa = ProxLbData.HaRule(
+            rule="ha-aa", type=Config.AffinityType.NegativeAffinity, nodes=[], members=[100, 101],
+        )
+        data = _base_data()
+        data.guests["vm-100"].ha_rules = [ha_aff, ha_aa]
+        data.guests["vm-101"].ha_rules = [ha_aff, ha_aa]
+
+        cluster = from_proxlb_data(data)
+        aff = next(r for r in cluster.constraints.affinity if r["name"] == "ha-aff")
+        aa = next(r for r in cluster.constraints.anti_affinity if r["name"] == "ha-aa")
+        assert aff["hard"] is True
+        assert aa["hard"] is True
+
+    def test_hard_flags_are_independent(self) -> None:
+        from proxlb_solver.adapter import from_proxlb_data
+
+        data = _base_data()
+        data.guests["vm-100"].tags = ["plb_affinity_web", "plb_anti_affinity_db"]
+        data.guests["vm-101"].tags = ["plb_affinity_web", "plb_anti_affinity_db"]
+
+        cluster = from_proxlb_data(data, hard_anti_affinity=False)
+        aff = next(r for r in cluster.constraints.affinity if r["name"] == "plb_affinity_web")
+        aa = next(r for r in cluster.constraints.anti_affinity if r["name"] == "plb_anti_affinity_db")
+        assert aff["hard"] is True
+        assert aa["hard"] is False
+
 
 # ---------------------------------------------------------------------------
 # Adapter: pin origin tracking

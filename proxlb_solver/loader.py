@@ -122,15 +122,37 @@ def load_scenario(path: str | Path) -> Cluster:
         else:
             ignore_list.append(entry)
 
-    affinity = [{**r, "hard": r.get("hard", True), "origin": r.get("origin", "plb")} for r in cd.get("affinity", [])]
+    # Optional solver.hard_* applies to tag-derived rules and explicit rules that
+    # omit hard:. Explicit constraints.*.hard in YAML stays authoritative.
+    solver_data = data.get("solver", {})
+    hard_affinity = bool(solver_data.get("hard_affinity", True))
+    hard_anti_affinity = bool(solver_data.get("hard_anti_affinity", True))
+
+    affinity = [
+        {**r, "hard": r["hard"] if "hard" in r else hard_affinity, "origin": r.get("origin", "plb")}
+        for r in cd.get("affinity", [])
+    ]
     for tag, t_vms in tag_affinity.items():
         if len(t_vms) > 1:
-            affinity.append({"name": tag, "vms": t_vms, "hard": True, "origin": "plb"})
+            affinity.append({
+                "name": tag,
+                "vms": t_vms,
+                "hard": hard_affinity,
+                "origin": "plb",
+            })
 
-    anti_affinity = [{**r, "hard": r.get("hard", True), "origin": r.get("origin", "plb")} for r in cd.get("anti_affinity", [])]
+    anti_affinity = [
+        {**r, "hard": r["hard"] if "hard" in r else hard_anti_affinity, "origin": r.get("origin", "plb")}
+        for r in cd.get("anti_affinity", [])
+    ]
     for tag, t_vms in tag_anti_affinity.items():
         if len(t_vms) > 1:
-            anti_affinity.append({"name": tag, "vms": t_vms, "hard": True, "origin": "plb"})
+            anti_affinity.append({
+                "name": tag,
+                "vms": t_vms,
+                "hard": hard_anti_affinity,
+                "origin": "plb",
+            })
 
     pin = cd.get("pin", []) + tag_pin
 
