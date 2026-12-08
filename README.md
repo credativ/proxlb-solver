@@ -119,13 +119,24 @@ Violations result in `INFEASIBLE`.
 - **Maintenance**: Nodes in maintenance mode are forbidden targets.
 - **Hard Rules**: Affinity/Anti-Affinity marked as `hard: true`.
 
+### Hard / Soft Affinity & Anti-Affinity
+By default, affinity and anti-affinity rules are **hard** in the solver. Two solver-only flags in `proxlb.yaml` control that:
+
+```yaml
+solver:
+  hard_affinity: True        # default: hard; set False for soft/penalty mode
+  hard_anti_affinity: True   # default: hard; set False for soft/penalty mode
+```
+
+These apply to both ProxLB-origin rules (`plb_affinity_*` / `plb_anti_affinity_*` tags and pools) and native PVE HA rules. Soft mode (`False`) incurs a large penalty instead of `INFEASIBLE`.
+
 ### Rule Origins & Specialized Handling
 The solver distinguishes between rules based on their `origin`:
 
 | Origin | Type | Handling | Rationale |
 | :--- | :--- | :--- | :--- |
-| `pve` | Native HA | **Atomic / Strict** | Proxmox enforces these rules automatically. |
-| `plb` | Internal Tags | **Granular / Soft** | ProxLB manages these; allows flexible transitions. |
+| `pve` | Native HA | Hard by default; optional soft via `solver.hard_*=False`. Planner still treats PVE affinity as atomic / anti-affinity as ordered. | Proxmox-native groups. |
+| `plb` | Internal Tags | Hard by default; optional soft via `solver.hard_*=False` | ProxLB manages these; soft mode allows co-location under penalty. |
 
 1.  **PVE Affinity (Atomic)**: Members of a native Proxmox affinity group are moved in the **same execution step**.
 2.  **PVE Anti-Affinity (Strict)**: The planner ensures partners **never share a node** even for a split second during transitions.

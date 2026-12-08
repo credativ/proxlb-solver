@@ -1,0 +1,37 @@
+name: "Soft Anti-Affinity via Tags"
+description: >
+  Three VMs share plb_anti_affinity_db but only two nodes exist.
+  With solver.hard_anti_affinity: false the tag-derived rule is soft,
+  so placement stays feasible (mirrors soft_constraints.yaml).
+
+balancing:
+  method: memory
+  balanciness: 5
+
+solver:
+  hard_anti_affinity: false
+
+nodes:
+  node-A: {cpu_total: 10, memory_total_gb: 64}
+  node-B: {cpu_total: 10, memory_total_gb: 64}
+
+vms:
+  vm-1:
+    node: node-A
+    cpu: 1
+    memory_gb: 4
+    tags: [plb_anti_affinity_db]
+  vm-2:
+    node: node-B
+    cpu: 1
+    memory_gb: 4
+    tags: [plb_anti_affinity_db]
+  vm-3:
+    node: node-A
+    cpu: 1
+    memory_gb: 4
+    tags: [plb_anti_affinity_db]
+
+expect:
+  feasible: true
+  constraints_satisfied: false
